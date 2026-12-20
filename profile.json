@@ -1,0 +1,80 @@
+{
+  "user_id": "me",
+  "name": "",
+  "target_roles": [
+    "Software Development Engineer (SDE)",
+    "Forward Deployed Engineer (FDE)",
+    "AI Engineer",
+    "Inference Engineer",
+    "ML Engineer"
+  ],
+  "education": {
+    "college": "Saveetha Engineering College",
+    "degree": "B.Tech Artificial Intelligence and Data Science",
+    "batch": "2023-2027"
+  },
+  "skills": {
+    "languages": ["Java", "Python", "JavaScript", "SQL"],
+    "web": [
+      "React.js", "Tailwind CSS", "HTML5", "CSS3", "Node.js",
+      "Express.js", "Spring Boot", "REST APIs", "JWT Authentication"
+    ],
+    "databases": ["MongoDB", "MySQL"],
+    "ai_ml": ["Gemini API", "PyTorch", "Computer Vision", "Vision Transformers (ViT)"],
+    "tools_cloud": ["Git", "GitHub", "Docker", "AWS", "Flask", "Cloudinary", "Vercel", "Render"],
+    "core_concepts": ["OOP", "DSA", "DBMS"]
+  },
+  "projects": [
+    {
+      "name": "Articraft - Handmade Products Marketplace",
+      "links": { "live_demo": "", "github": "" },
+      "tech": ["React (Vite)", "Tailwind CSS", "Express.js", "MongoDB", "JWT", "Cloudinary", "Vercel", "Render"],
+      "highlights": [
+        "Full-stack handmade-goods marketplace with customer, artist, and admin roles.",
+        "JWT authentication with role-protected routes; server-side computation of prices, totals, and stock so clients cannot tamper with order data.",
+        "REST APIs for products, cart, wishlist, orders, artist follow, and delivered-order-only reviews, plus an admin panel for users, product moderation, and orders.",
+        "Cloudinary image uploads; frontend deployed on Vercel and API on Render."
+      ]
+    },
+    {
+      "name": "TestGen - AI-Powered LeetCode Test Case Generator",
+      "links": { "github": "" },
+      "tech": ["Chrome Extension (Manifest V3)", "JavaScript", "Gemini API", "Chrome Storage"],
+      "highlights": [
+        "Chrome extension that extracts a LeetCode problem's description, constraints, and examples and generates categorized test cases (boundary, edge, large-input) with the Gemini API.",
+        "Structured prompts, a JSON response parser, and constraint parsing to identify boundary values.",
+        "Modular architecture (extractor, parser, cache, prompt builder, renderer) with problem caching and API key storage via Chrome Storage."
+      ]
+    },
+    {
+      "name": "Smart Spoilage Detection System - Vision Transformer",
+      "links": { "github": "" },
+      "team_project": true,
+      "tech": ["PyTorch", "timm", "Vision Transformer (ViT)", "Flask"],
+      "highlights": [
+        "Image-classification system using a pretrained ViT to classify fruits and vegetables as fresh or spoiled.",
+        "Preprocessing (224x224 resize, normalization, flip augmentation) with softmax confidence scores and a low-confidence warning below 70%.",
+        "Flask web interface for image upload and real-time prediction."
+      ]
+    }
+  ],
+  "certifications": [
+    "Oracle AI Agents Certification",
+    "Generative AI for Everyone - DeepLearning.AI",
+    "Foundations and Core Concepts of PyTorch",
+    "AWS Academy Cloud Foundations",
+    "Microsoft Azure and Applied AI Learning Challenge",
+    "AWS Educate: Machine Learning Foundations and Cloud Computing 101",
+    "Google Cloud Data Analytics Learning Path",
+    "Deloitte Australia Technology Job Simulation - Forage"
+  ],
+  "linkedin": {
+    "headline": "",
+    "about": "",
+    "url": ""
+  },
+  "preferences": {
+    "tone": "simple, clear, professional",
+    "post_language": "English"
+  }
+}
