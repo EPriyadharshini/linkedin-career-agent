@@ -1,0 +1,81 @@
+"""Step 2 of the JD workflow: score how well the profile fits a parsed JD.
+
+The LLM only judges each skill (matched or not, with evidence).
+The score itself is calculated in code, so it is consistent and explainable.
+"""
+from typing import List
+
+from pydantic import BaseModel
+
+from app.llm import ask_json
+from app.modules.jd_parser import ParsedJD
+from app.profile import load_profile, profile_evidence
+
+
+class SkillCheck(BaseModel):
+    skill: str
+    matched: bool
+    evidence: str = ""  # where in the profile this skill shows up
+
+
+class MatchResult(BaseModel):
+    score: int
+    required: List[SkillCheck]
+    nice_to_have: List[SkillCheck]
+
+    @property
+    def missing_required(self) -> List[str]:
+        return [c.skill for c in self.required if not c.matched]
+
+    @property
+    def missing_nice(self) -> List[str]:
+        return [c.skill for c in self.nice_to_have if not c.matched]
+
+
+SYSTEM = """You check whether a candidate profile supports each skill from a job description.
+Return JSON: {"checks": [{"skill": str, "matched": bool, "evidence": str}]}
+Rules:
+- One check per skill, in the same order and with the same skill text as given.
+- matched = true ONLY if the profile text clearly shows the skill or a direct synonym
+  (e.g. "ML" = "Machine Learning", "Node" = "Node.js").
+- evidence = a short quote or pointer from the profile. If not matched, use "".
+- Never assume or invent skills the profile does not show."""
+
+
+def _check(skills: List[str], evidence: str) -> List[SkillCheck]:
+    if not skills:
+        return []
+    user = f"Profile:\n{evidence}\n\nJD skills to check:\n" + "\n".join(f"- {s}" for s in skills)
+    data = ask_json(SYSTEM, user)
+    return [SkillCheck(**c) for c in data["checks"]]
+
+
+def _ratio(checks: List[SkillCheck]) -> float:
+    return sum(c.matched for c in checks) / len(checks) if checks else 1.0
+
+
+def match_profile(jd: ParsedJD, profile: dict | None = None) -> MatchResult:
+    profile = profile or load_profile()
+    evidence = profile_evidence(profile)
+    required = _check(jd.required_skills, evidence)
+    nice = _check(jd.nice_to_have_skills, evidence)
+    score = round(80 * _ratio(required) + 20 * _ratio(nice))
+    return MatchResult(score=score, required=required, nice_to_have=nice)
+
+
+if __name__ == "__main__":
+    from app.modules.jd_parser import parse_jd
+
+    sample = """
+    Capgemini - Software Engineer (Fresher), Chennai.
+    We are looking for 2027 graduates with strong Java or Python, SQL, and
+    knowledge of OOP and DBMS. Experience with REST APIs and Git is expected.
+    Exposure to cloud (AWS/Azure) or machine learning is a plus.
+    """
+    jd = parse_jd(sample)
+    result = match_profile(jd)
+    print(f"Match score: {result.score}/100")
+    print("Missing required:", result.missing_required)
+    print("Missing nice-to-have:", result.missing_nice)
+    for c in result.required + result.nice_to_have:
+        print(("OK  " if c.matched else "MISS"), c.skill, "->", c.evidence)

@@ -1,0 +1,10 @@
+{
+  "label": "baseline",
+  "num_jds": 3,
+  "unsupported_claim_rate": 0.667,
+  "total_unsupported_claims": 2,
+  "wrong_project_rate": 0.0,
+  "max_score_diff": 0,
+  "avg_latency_sec": 24.73,
+  "llm_calls_per_jd": 5
+}

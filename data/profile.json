@@ -1,0 +1,49 @@
+{
+  "name": "Priyadharshini E",
+  "education": {
+    "degree": "B.Tech AI & Data Science",
+    "college": "Saveetha Engineering College",
+    "batch": "2027"
+  },
+  "linkedin": {
+    "headline": "B.Tech AI & Data Science (2027) | Java, Python, SQL | Articraft, TestGen",
+    "about": "B.Tech AI & Data Science student at Saveetha Engineering College (2027 batch) with hands-on experience in Java, Python, SQL, OOP, DBMS, REST APIs, and Git."
+  },
+  "skills": {
+    "languages": ["Java", "Python", "SQL"],
+    "core": ["OOP", "DBMS", "Data Structures"],
+    "backend_tools": ["REST APIs", "Git", "FastAPI", "Streamlit"],
+    "cloud_ml": ["AWS", "PyTorch", "Machine Learning"]
+  },
+  "projects": [
+    {
+      "name": "Articraft",
+      "tech": ["MERN stack", "React", "Express", "MongoDB", "JWT", "Cloudinary", "Razorpay", "Vercel", "Render", "Git"],
+      "highlights": [
+        "Built a handmade-products marketplace using the MERN stack (React, Express, MongoDB)",
+        "Implemented JWT authentication, Cloudinary image uploads, and Razorpay payments",
+        "Deployed using Vercel and Render"
+      ]
+    },
+    {
+      "name": "TestGen",
+      "tech": ["Python", "Gemini API", "Git"],
+      "highlights": [
+        "Built an automated test case generator using Python and Gemini API",
+        "Structured test outputs for quick developer review"
+      ]
+    },
+    {
+      "name": "Smart Spoilage Detection",
+      "tech": ["Python", "PyTorch", "Machine Learning", "AWS"],
+      "highlights": [
+        "Trained a food spoilage detection model using PyTorch",
+        "Evaluated model predictions and deployed on AWS"
+      ]
+    }
+  ],
+  "certifications": [
+    "AWS Cloud Practitioner Essentials",
+    "SQL & Relational Databases"
+  ]
+}

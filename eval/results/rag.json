@@ -1,0 +1,10 @@
+{
+  "label": "rag",
+  "num_jds": 3,
+  "unsupported_claim_rate": 0.667,
+  "total_unsupported_claims": 4,
+  "wrong_project_rate": 0.0,
+  "max_score_diff": 10,
+  "avg_latency_sec": 32.04,
+  "llm_calls_per_jd": 5
+}

@@ -1,0 +1,10 @@
+venv/
+.env
+__pycache__/
+*.pyc
+*.db
+.git/
+data/uploads/
+data/*.csv
+!data/sample_connections.csv
+!data/sample_professionals.csv

@@ -1,0 +1,11 @@
+.env
+venv/
+__pycache__/
+*.pyc
+*.db
+data/uploads/
+data/*.csv
+!data/sample_connections.csv
+!data/sample_professionals.csv
+data/knowledge/*.md
+!data/knowledge/README.md
