@@ -36,8 +36,9 @@ SYSTEM = """You check whether a candidate profile supports each skill from a job
 Return JSON: {"checks": [{"skill": str, "matched": bool, "evidence": str}]}
 Rules:
 - One check per skill, in the same order and with the same skill text as given.
-- matched = true ONLY if the profile text clearly shows the skill or a direct synonym
-  (e.g. "ML" = "Machine Learning", "Node" = "Node.js").
+- matched = true ONLY if the profile text clearly shows the skill, a direct synonym
+  (e.g. "ML" = "Machine Learning", "Node" = "Node.js"), or a closely related framework/stack
+  (e.g. "Java" supports "Java backend", "Express"/"React"/"MongoDB" supports "MERN stack", "PyTorch" supports "Deep Learning").
 - evidence = a short quote or pointer from the profile. If not matched, use "".
 - Never assume or invent skills the profile does not show."""
 

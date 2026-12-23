@@ -22,7 +22,10 @@ from app.db.database import (
     list_due_follow_ups,
     list_due_outreach_follow_ups,
     list_jobs,
+    list_listings,
     list_outreach,
+    mark_listing_analyzed,
+    save_listings,
     save_outreach,
     search_contacts,
     update_contact,
@@ -44,8 +47,16 @@ from app.modules.network_import import (
     find_unfollow_candidates,
     parse_following_csv,
 )
+from app.modules.career_intelligence import analyze_career_history
+from app.modules.form_qa import draft_application_answer
+from app.modules.github_sync import sync_repos_to_knowledge
+from app.modules.interview_prep import generate_prep_pack
 from app.modules.network_manager import generate_outreach
 from app.modules.post_planner import generate_post
+from app.modules.resume_check import check_resume
+from app.modules.skill_roadmap import generate_roadmap
+from app.orchestrator import route_request
+from app.rag.store import index_knowledge
 from app.ui.auth import auth_enabled, check_credentials
 from app.workflow import run_jd_workflow
 
@@ -67,9 +78,44 @@ if auth_enabled() and not st.session_state.get("authenticated"):
 
 init_db()
 
-tab_analyze, tab_tracker, tab_posts, tab_network = st.tabs(
-    ["Analyze a JD", "Job tracker", "Post planner", "Network manager"]
+tab_home, tab_assistant, tab_analyze, tab_find, tab_resume, tab_tracker, tab_posts, tab_network = st.tabs(
+    ["Home", "Placement Assistant", "Analyze a JD", "Find jobs", "Resume check", "Job tracker", "Post planner", "Network manager"]
 )
+
+with tab_home:
+    st.subheader("AI-Powered Career Intelligence & Placement Assistant")
+    st.write(
+        "Workflow: **Candidate Profile** -> **Discover Jobs** -> **Evaluate Match** -> "
+        "**Skill Gaps** -> **Improve Resume** -> **Interview Prep** -> **Track Outcomes** -> **Career Intelligence**."
+    )
+    home_jobs = list_jobs()
+    home_contacts = search_contacts()
+    h1, h2, h3 = st.columns(3)
+    h1.metric("Tracked Jobs", len(home_jobs))
+    h2.metric("Saved Contacts", len(home_contacts))
+    h3.metric("Interviews", sum(1 for j in home_jobs if j.get("status") == "Interview"))
+
+with tab_assistant:
+    st.caption("Ask anything: analyze a JD, build a skill roadmap, draft a post, prep for an interview, or get a weekly report.")
+    prompt_in = st.text_area("Your request", placeholder="e.g. Give me a 2-week roadmap for Docker and Azure", height=100)
+    if st.button("Ask Assistant", type="primary"):
+        if not prompt_in.strip():
+            st.warning("Please enter a request.")
+        else:
+            with st.spinner("Thinking..."):
+                try:
+                    out = route_request(prompt_in)
+                    st.caption(f"Routed to: `{out['action']}`")
+                    res_a = out["result"]
+                    if hasattr(res_a, "model_dump"):
+                        st.json(res_a.model_dump())
+                    elif isinstance(res_a, dict) and "cover_note" in res_a:
+                        st.metric("Match Score", f"{res_a['match'].score}/100")
+                        st.text_area("Cover note", value=res_a["cover_note"], height=160)
+                    else:
+                        st.write(res_a)
+                except Exception as exc:
+                    st.error(f"Assistant error: {exc}")
 
 with tab_analyze:
     jd_text = st.text_area("Paste the job description", height=220)
@@ -93,6 +139,30 @@ with tab_analyze:
                 st.subheader(f"{jd.company or 'Company'} — {jd.role}")
                 st.progress(match.score / 100)
                 st.metric("Match Score", f"{match.score}/100")
+                st.caption(
+                    "Match score indicates profile alignment with the job description. "
+                    "It does not represent the probability of selection or an interview."
+                )
+
+                comp_rows = [
+                    {
+                        "Skill": c.skill,
+                        "JD Requirement": "Required",
+                        "Candidate Evidence": c.evidence or "No evidence",
+                        "Status": "Matched" if c.matched else "Missing",
+                    }
+                    for c in match.required
+                ] + [
+                    {
+                        "Skill": c.skill,
+                        "JD Requirement": "Preferred",
+                        "Candidate Evidence": c.evidence or "No evidence",
+                        "Status": "Matched" if c.matched else "Missing",
+                    }
+                    for c in match.nice_to_have
+                ]
+                if comp_rows:
+                    st.dataframe(comp_rows, use_container_width=True, hide_index=True)
 
                 col1, col2 = st.columns(2)
                 matched_skills = [c.skill for c in match.required + match.nice_to_have if c.matched]
@@ -124,11 +194,130 @@ with tab_analyze:
                     for item in tweaks.learn_next:
                         st.write(f"- {item}")
 
+                if missing_skills:
+                    with st.expander("2-4 Week Skill Roadmap for Missing Skills"):
+                        if st.button("Generate skill roadmap", key="gen_roadmap_btn"):
+                            with st.spinner("Building 2-4 week roadmap..."):
+                                try:
+                                    rm = generate_roadmap(missing_skills, role=jd.role)
+                                    for w in rm.weeks:
+                                        st.markdown(f"**{w.week}** — {', '.join(w.focus_skills)}")
+                                        st.write("Free resources: " + "; ".join(w.free_resources))
+                                        st.write(f"Mini project: {w.mini_project}")
+                                except Exception as exc:
+                                    st.error(f"Could not generate roadmap: {exc}")
+
                 st.text_area("Cover note (copy)", value=res["cover_note"], height=200)
                 if res.get("evidence_titles"):
                     st.caption("Based on: " + ", ".join(res["evidence_titles"]))
                 if res["job_id"]:
                     st.success(f"Saved to tracker (ID: {res['job_id']}).")
+
+    with st.expander("Application Form Q&A Helper (Naukri / Greenhouse / Lever)"):
+        qa_comp = st.text_input("Company (optional)", key="qa_comp")
+        qa_role = st.text_input("Role (optional)", key="qa_role")
+        qa_q = st.text_area("Paste portal question", placeholder="e.g. Why do you want to join us? / Describe your key project.", key="qa_q")
+        if st.button("Draft answer", key="qa_btn"):
+            try:
+                ans = draft_application_answer(qa_q, company=qa_comp, role=qa_role)
+                st.text_area("Draft answer (review before pasting)", value=ans, height=140, key="qa_ans")
+            except Exception as exc:
+                st.error(str(exc))
+
+with tab_find:
+    from app.jobs_api import adzuna, greenhouse, lever, remotive
+
+    c_src, c_kw, c_loc = st.columns(3)
+    src_choice = c_src.selectbox("Source", ["Remotive", "Adzuna", "Greenhouse", "Lever"])
+    kw_query = c_kw.text_input("Keywords", value="software engineer fresher")
+    loc_query = c_loc.text_input("Location (optional)", placeholder="e.g. Chennai, India, Remote")
+
+    board_or_slug = ""
+    if src_choice in ("Greenhouse", "Lever"):
+        board_or_slug = st.text_input(
+            "Board token / Company slug",
+            placeholder="e.g. stripe (Greenhouse) or netflix (Lever)",
+        )
+    fresher_only = st.checkbox("Fresher / entry-level only", value=True)
+
+    if st.button("Fetch jobs"):
+        with st.spinner(f"Fetching from {src_choice}..."):
+            try:
+                if src_choice == "Remotive":
+                    fetched = remotive.search(kw_query, loc_query)
+                elif src_choice == "Adzuna":
+                    fetched = adzuna.search(kw_query, loc_query)
+                elif src_choice == "Greenhouse":
+                    fetched = greenhouse.search(kw_query, loc_query, board_token=board_or_slug)
+                else:
+                    fetched = lever.search(kw_query, loc_query, company_slug=board_or_slug)
+                save_listings(fetched)
+                st.success(f"Fetched {len(fetched)} listings from {src_choice}.")
+            except Exception as exc:
+                st.error(str(exc))
+
+    if src_choice == "Remotive":
+        st.caption("Attribution: Jobs by Remotive (https://remotive.com)")
+    elif src_choice == "Adzuna":
+        st.caption("Attribution: Jobs by Adzuna")
+
+    cached_listings = list_listings(source=src_choice.lower(), fresher_only=fresher_only)
+    if cached_listings:
+        for item in cached_listings[:20]:
+            hint_txt = f"Fresher ({item['matched_keyword']})" if item["fresher_hint"] else "General"
+            with st.expander(f"{item['title']} — {item['company']} ({item['location'] or 'Remote'}) [{hint_txt}]"):
+                st.write(f"Posted: {item['posted_at'] or 'N/A'} | [Open posting]({item['url']})")
+                st.write(item["description"][:400] + ("..." if len(item["description"]) > 400 else ""))
+                if st.button("Analyze with my profile", key=f"ana_list_{item['id']}"):
+                    with st.spinner("Analyzing listing..."):
+                        try:
+                            res_l = run_jd_workflow(item["description"], save=True)
+                            if res_l.get("job_id"):
+                                mark_listing_analyzed(item["id"], res_l["job_id"])
+                            st.success(f"Match Score: {res_l['match'].score}/100 (Saved to tracker #{res_l['job_id']})")
+                            st.text_area("Cover note", value=res_l["cover_note"], height=160, key=f"cn_{item['id']}")
+                        except Exception as exc:
+                            st.error(f"Analysis failed: {exc}")
+    else:
+        st.info("No cached listings for this filter yet. Click Fetch jobs above.")
+
+with tab_resume:
+    from app.modules.jd_parser import parse_jd
+
+    res_text = st.text_area("Paste your resume text", height=200)
+    res_jd = st.text_area("Paste target job description", height=150, key="res_jd_input")
+    if st.button("Check resume"):
+        if not res_text.strip() or not res_jd.strip():
+            st.warning("Please paste both your resume text and the job description.")
+        else:
+            with st.spinner("Checking resume against JD..."):
+                try:
+                    parsed_r_jd = parse_jd(res_jd)
+                    r_out = check_resume(res_text, parsed_r_jd)
+                    c1, c2 = st.columns(2)
+                    c1.markdown("**Matched keywords**")
+                    c1.write(", ".join(r_out.matched_keywords) or "None")
+                    c2.markdown("**Missing keywords**")
+                    c2.write(", ".join(r_out.missing_keywords) or "None")
+                    if r_out.ats_warnings:
+                        st.warning("ATS checks:\n- " + "\n- ".join(r_out.ats_warnings))
+                    st.markdown("**Tailored project bullets (from profile.json)**")
+                    for proj, bullets in r_out.tailored_bullets.items():
+                        st.markdown(f"**{proj}**")
+                        for b in bullets:
+                            st.write(f"- {b}")
+                except Exception as exc:
+                    st.error(f"Resume check failed: {exc}")
+
+    with st.expander("Sync GitHub Public Repos to Knowledge Base"):
+        gh_user = st.text_input("GitHub username", value="EPriyadharshini")
+        if st.button("Sync GitHub repos"):
+            try:
+                cnt = sync_repos_to_knowledge(gh_user)
+                indexed = index_knowledge()
+                st.success(f"Synced {cnt} public repos and indexed {indexed} new/changed RAG chunks.")
+            except Exception as exc:
+                st.error(str(exc))
 
 with tab_tracker:
     due = list_due_follow_ups(days_ahead=7)
@@ -154,6 +343,48 @@ with tab_tracker:
         ]
         st.dataframe(rows, use_container_width=True, hide_index=True)
 
+        with st.expander("Career Analytics & Evaluation Dashboard"):
+            import json as _json
+
+            scores = [j["match_score"] for j in jobs if j.get("match_score") is not None]
+            avg_score = round(sum(scores) / len(scores), 1) if scores else 0
+            c_m1, c_m2, c_m3 = st.columns(3)
+            c_m1.metric("Total Applications", len(jobs))
+            c_m2.metric("Average Match Score", f"{avg_score}/100")
+            c_m3.metric("Interviews", sum(1 for j in jobs if j["status"] == "Interview"))
+
+            skill_counts: dict[str, int] = {}
+            for j in jobs:
+                try:
+                    for s in _json.loads(j.get("missing_skills") or "[]"):
+                        skill_counts[s] = skill_counts.get(s, 0) + 1
+                except Exception:
+                    pass
+            if skill_counts:
+                st.markdown("**Top Missing Skills Across JDs**")
+                st.bar_chart(dict(sorted(skill_counts.items(), key=lambda x: x[1], reverse=True)[:10]))
+
+            intel = analyze_career_history(jobs)
+            st.markdown("**Career Intelligence Recommendations**")
+            for rec in intel["recommendations"]:
+                st.write(f"- {rec}")
+
+            eval_dir = ROOT / "eval" / "results"
+            if (eval_dir / "baseline.json").exists() and (eval_dir / "rag.json").exists():
+                b_ev = _json.loads((eval_dir / "baseline.json").read_text(encoding="utf-8"))
+                r_ev = _json.loads((eval_dir / "rag.json").read_text(encoding="utf-8"))
+                st.markdown("**Evaluation: Baseline vs RAG**")
+                st.dataframe(
+                    [
+                        {"Metric": "Unsupported-claim rate", "Baseline": b_ev["unsupported_claim_rate"], "RAG": r_ev["unsupported_claim_rate"]},
+                        {"Metric": "Wrong-project rate", "Baseline": b_ev["wrong_project_rate"], "RAG": r_ev["wrong_project_rate"]},
+                        {"Metric": "Max score diff", "Baseline": b_ev["max_score_diff"], "RAG": r_ev["max_score_diff"]},
+                        {"Metric": "Avg latency (sec/JD)", "Baseline": b_ev["avg_latency_sec"], "RAG": r_ev["avg_latency_sec"]},
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
         st.subheader("Update status")
         job_options = {f"#{j['id']} {j['company'] or 'Company'} - {j['role']}": j["id"] for j in jobs}
         selected_label = st.selectbox("Select job", list(job_options.keys()))
@@ -167,6 +398,20 @@ with tab_tracker:
         for j in jobs:
             with st.expander(f"#{j['id']} {j['company'] or 'Company'} — {j['role']} ({j['status']})"):
                 st.write(j["cover_note"] or "No cover note saved.")
+                if st.button("Generate interview prep pack", key=f"prep_{j['id']}"):
+                    with st.spinner("Generating prep pack..."):
+                        try:
+                            pack = generate_prep_pack(j["company"] or "", j["role"], j.get("jd_text", ""))
+                            st.markdown("**60-Second Intro Pitch**")
+                            st.info(pack.intro_pitch)
+                            st.markdown("**Core Topics to Revise**")
+                            st.write(", ".join(pack.core_topics))
+                            st.markdown("**Expected Questions & Outlines**")
+                            for idx_q, q in enumerate(pack.questions, 1):
+                                st.write(f"**Q{idx_q}: {q.question}**")
+                                st.caption(q.answer_outline)
+                        except Exception as exc:
+                            st.error(f"Could not generate prep pack: {exc}")
 
 with tab_posts:
     topic = st.text_input("Post topic (e.g. What I learned building TestGen)")

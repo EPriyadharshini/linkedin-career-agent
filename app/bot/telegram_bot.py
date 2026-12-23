@@ -5,7 +5,7 @@ import time
 from dotenv import load_dotenv
 import requests
 
-from app.db.database import list_due_follow_ups, list_due_outreach_follow_ups
+from app.db.database import list_due_follow_ups, list_due_outreach_follow_ups, list_jobs
 from app.workflow import run_jd_workflow
 
 load_dotenv()
@@ -62,6 +62,21 @@ def send_follow_up_reminders(token: str, chat_id: str, days_ahead: int = 7) -> i
     return len(due_jobs) + len(due_outreach)
 
 
+def build_weekly_report() -> str:
+    """Build a concise weekly placement summary from SQLite."""
+    jobs = list_jobs()
+    due_j = list_due_follow_ups(days_ahead=7)
+    due_o = list_due_outreach_follow_ups(days_ahead=7)
+    applied = sum(1 for j in jobs if j["status"] == "Applied")
+    interviews = sum(1 for j in jobs if j["status"] == "Interview")
+    return (
+        f"*Weekly Placement Report*\n"
+        f"- Total tracked jobs: {len(jobs)}\n"
+        f"- Applied: {applied} | Interviews: {interviews}\n"
+        f"- Due follow-ups: {len(due_j)} jobs, {len(due_o)} outreach"
+    )
+
+
 def run_bot() -> None:
     """Long-polling loop for the Telegram bot."""
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
@@ -89,6 +104,8 @@ def run_bot() -> None:
                     count = send_follow_up_reminders(token, chat_id)
                     if count == 0:
                         _tg_call(token, "sendMessage", {"chat_id": chat_id, "text": "No upcoming follow-ups."})
+                elif text == "/report":
+                    _tg_call(token, "sendMessage", {"chat_id": chat_id, "text": build_weekly_report(), "parse_mode": "Markdown"})
                 else:
                     try:
                         res = run_jd_workflow(text, save=True)

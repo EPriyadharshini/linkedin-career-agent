@@ -114,6 +114,38 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS job_listings (
+                id INTEGER PRIMARY KEY,
+                source TEXT,
+                external_id TEXT,
+                title TEXT,
+                company TEXT,
+                location TEXT,
+                url TEXT,
+                posted_at TEXT,
+                description TEXT,
+                fresher_hint INTEGER DEFAULT 0,
+                matched_keyword TEXT DEFAULT '',
+                analyzed_job_id INTEGER,
+                fetched_at TEXT,
+                UNIQUE(source, external_id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS rounds (
+                id INTEGER PRIMARY KEY,
+                job_id INTEGER,
+                round_name TEXT,
+                round_date TEXT,
+                status TEXT DEFAULT 'Pending',
+                notes TEXT DEFAULT ''
+            )
+            """
+        )
 
 
 def save_job(jd, match, tweaks, cover_note: str, jd_text: str) -> int:
@@ -547,6 +579,98 @@ def search_contacts(query: str = "", filters: dict | None = None) -> list[dict]:
     with _connect() as conn:
         rows = conn.execute(f"SELECT * FROM contacts {where} ORDER BY id DESC", params).fetchall()
         return [dict(r) for r in rows]
+
+
+def save_listings(listings: list) -> int:
+    """Upsert fetched job listings into SQLite. Returns count processed."""
+    init_db()
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    with _connect() as conn:
+        for item in listings:
+            conn.execute(
+                """
+                INSERT INTO job_listings (
+                    source, external_id, title, company, location, url,
+                    posted_at, description, fresher_hint, matched_keyword, fetched_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(source, external_id) DO UPDATE SET
+                    title = excluded.title,
+                    company = excluded.company,
+                    location = excluded.location,
+                    url = excluded.url,
+                    posted_at = excluded.posted_at,
+                    description = excluded.description,
+                    fresher_hint = excluded.fresher_hint,
+                    matched_keyword = excluded.matched_keyword,
+                    fetched_at = excluded.fetched_at
+                """,
+                (
+                    item.source,
+                    item.external_id,
+                    item.title,
+                    item.company,
+                    item.location,
+                    item.url,
+                    item.posted_at,
+                    item.description,
+                    int(item.fresher_hint),
+                    item.matched_keyword,
+                    now,
+                ),
+            )
+    return len(listings)
+
+
+def list_listings(source: str = "", fresher_only: bool = False) -> list[dict]:
+    """Return cached job listings ordered newest first."""
+    init_db()
+    clauses = []
+    params: list = []
+    if source and source != "All":
+        clauses.append("source = ?")
+        params.append(source)
+    if fresher_only:
+        clauses.append("fresher_hint = 1")
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+    with _connect() as conn:
+        rows = conn.execute(f"SELECT * FROM job_listings {where} ORDER BY id DESC", params).fetchall()
+        return [dict(r) for r in rows]
+
+
+def mark_listing_analyzed(listing_id: int, job_id: int) -> None:
+    """Link a job listing to its analyzed tracker job_id."""
+    init_db()
+    with _connect() as conn:
+        conn.execute("UPDATE job_listings SET analyzed_job_id = ? WHERE id = ?", (job_id, listing_id))
+
+
+def add_round(job_id: int, round_name: str, round_date: str = "", notes: str = "") -> int:
+    """Add an interview/OA round for a tracked job."""
+    init_db()
+    with _connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO rounds (job_id, round_name, round_date, status, notes) VALUES (?, ?, ?, 'Pending', ?)",
+            (job_id, round_name.strip(), round_date.strip(), notes.strip()),
+        )
+        return cur.lastrowid
+
+
+def list_rounds(job_id: int | None = None) -> list[dict]:
+    """Return rounds optionally filtered by job_id."""
+    init_db()
+    with _connect() as conn:
+        if job_id is not None:
+            rows = conn.execute("SELECT * FROM rounds WHERE job_id = ? ORDER BY id ASC", (job_id,)).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM rounds ORDER BY id DESC").fetchall()
+        return [dict(r) for r in rows]
+
+
+def update_round_status(round_id: int, status: str) -> None:
+    """Update round status (Pending / Cleared / Rejected)."""
+    init_db()
+    with _connect() as conn:
+        conn.execute("UPDATE rounds SET status = ? WHERE id = ?", (status, round_id))
 
 
 def get_weekly_progress(week_start: str | None = None) -> dict:
