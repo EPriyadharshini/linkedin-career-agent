@@ -5,6 +5,9 @@ import unittest
 from unittest.mock import patch
 
 from app.db import database
+from app.modules.jd_parser import ParsedJD
+from app.modules.jd_tweaks import Tweaks
+from app.modules.match_score import MatchResult
 
 
 class TestMultiUser(unittest.TestCase):

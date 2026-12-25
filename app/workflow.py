@@ -6,7 +6,7 @@ from app.modules.match_score import match_profile
 from app.profile import load_profile
 
 
-def run_jd_workflow(jd_text: str, save: bool = True) -> dict:
+def run_jd_workflow(jd_text: str, save: bool = True, user_id: int = 1) -> dict:
     """Run the full JD analysis pipeline and optionally save to SQLite."""
     cleaned = (jd_text or "").strip()
     if len(cleaned) < 20:
@@ -22,7 +22,7 @@ def run_jd_workflow(jd_text: str, save: bool = True) -> dict:
     except Exception as exc:
         raise RuntimeError(f"JD analysis failed: {exc}") from exc
 
-    job_id = save_job(jd, match, tweaks, cover_note, jd_text) if save else None
+    job_id = save_job(jd, match, tweaks, cover_note, jd_text, user_id=user_id) if save else None
     return {
         "jd": jd,
         "match": match,

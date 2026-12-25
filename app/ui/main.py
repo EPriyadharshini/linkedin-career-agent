@@ -98,6 +98,7 @@ if auth_enabled() and not st.session_state.get("authenticated"):
     st.stop()
 
 init_db()
+CURRENT_USER_ID = int(st.session_state.get("user_id", 1))
 
 tab_home, tab_assistant, tab_analyze, tab_find, tab_resume, tab_tracker, tab_posts, tab_network = st.tabs(
     ["Home", "Placement Assistant", "Analyze a JD", "Find jobs", "Resume check", "Job tracker", "Post planner", "Network manager"]
@@ -109,7 +110,7 @@ with tab_home:
         "Workflow: **Candidate Profile** -> **Discover Jobs** -> **Evaluate Match** -> "
         "**Skill Gaps** -> **Improve Resume** -> **Interview Prep** -> **Track Outcomes** -> **Career Intelligence**."
     )
-    home_jobs = list_jobs()
+    home_jobs = list_jobs(user_id=CURRENT_USER_ID)
     home_contacts = search_contacts()
     h1, h2, h3 = st.columns(3)
     h1.metric("Tracked Jobs", len(home_jobs))
@@ -147,7 +148,7 @@ with tab_analyze:
         else:
             with st.spinner("Analyzing job description..."):
                 try:
-                    res = run_jd_workflow(jd_text, save=save_to_tracker)
+                    res = run_jd_workflow(jd_text, save=save_to_tracker, user_id=CURRENT_USER_ID)
                 except Exception as exc:
                     st.error(f"Could not analyze JD: {exc}")
                     res = None
