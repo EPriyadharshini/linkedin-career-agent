@@ -326,7 +326,7 @@ def update_outreach_status(outreach_id: int, status: str) -> None:
             conn.execute("UPDATE outreach SET reply_status = ? WHERE id = ?", (status, outreach_id))
 
 
-def list_due_outreach_follow_ups(days_ahead: int = 5) -> list[dict]:
+def list_due_outreach_follow_ups(days_ahead: int = 5, user_id: int = 1) -> list[dict]:
     """Return Sent outreach items whose follow_up_date is due within days_ahead."""
     init_db()
     cutoff = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
@@ -334,7 +334,7 @@ def list_due_outreach_follow_ups(days_ahead: int = 5) -> list[dict]:
         rows = conn.execute(
             """
             SELECT * FROM outreach
-            WHERE reply_status = 'Sent' AND follow_up_date IS NOT NULL AND follow_up_date <= ?
+            WHERE user_id = ? AND reply_status = 'Sent' AND follow_up_date IS NOT NULL AND follow_up_date <= ?
             ORDER BY follow_up_date ASC
             """,
             (user_id, cutoff),
