@@ -167,7 +167,7 @@ def init_db() -> None:
                 conn.execute(f"ALTER TABLE {tbl} ADD COLUMN user_id INTEGER DEFAULT 1")
 
 
-def save_job(jd, match, tweaks, cover_note: str, jd_text: str) -> int:
+def save_job(jd, match, tweaks, cover_note: str, jd_text: str, user_id: int = 1) -> int:
     """Save a job analysis to SQLite and return its row id."""
     init_db()
     now = datetime.now(timezone.utc)
@@ -178,20 +178,21 @@ def save_job(jd, match, tweaks, cover_note: str, jd_text: str) -> int:
 
     with _connect() as conn:
         existing = conn.execute(
-            "SELECT id FROM jobs WHERE company IS ? AND role = ? AND jd_text = ? LIMIT 1",
-            (jd.company, jd.role, jd_text),
+            "SELECT id FROM jobs WHERE user_id = ? AND company IS ? AND role = ? AND jd_text = ? LIMIT 1",
+            (user_id, jd.company, jd.role, jd_text),
         ).fetchone()
         if existing:
             return existing["id"]
         cur = conn.execute(
             """
             INSERT INTO jobs (
-                company, role, location, match_score, missing_skills,
+                user_id, company, role, location, match_score, missing_skills,
                 status, jd_text, cover_note, tweaks_json, follow_up_date, created_at
             )
-            VALUES (?, ?, ?, ?, ?, 'To apply', ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, 'To apply', ?, ?, ?, ?, ?)
             """,
             (
+                user_id,
                 jd.company,
                 jd.role,
                 jd.location,
@@ -207,15 +208,15 @@ def save_job(jd, match, tweaks, cover_note: str, jd_text: str) -> int:
         return cur.lastrowid
 
 
-def list_jobs() -> list[dict]:
-    """Return all saved jobs ordered newest first."""
+def list_jobs(user_id: int = 1) -> list[dict]:
+    """Return all saved jobs for user_id ordered newest first."""
     init_db()
     with _connect() as conn:
-        rows = conn.execute("SELECT * FROM jobs ORDER BY id DESC").fetchall()
+        rows = conn.execute("SELECT * FROM jobs WHERE user_id = ? ORDER BY id DESC", (user_id,)).fetchall()
         return [dict(r) for r in rows]
 
 
-def list_due_follow_ups(days_ahead: int = 7) -> list[dict]:
+def list_due_follow_ups(days_ahead: int = 7, user_id: int = 1) -> list[dict]:
     """Return active jobs whose follow_up_date is due within days_ahead."""
     init_db()
     cutoff = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).strftime("%Y-%m-%d")
@@ -223,12 +224,12 @@ def list_due_follow_ups(days_ahead: int = 7) -> list[dict]:
         rows = conn.execute(
             """
             SELECT * FROM jobs
-            WHERE status IN ('To apply', 'Applied')
+            WHERE user_id = ? AND status IN ('To apply', 'Applied')
               AND follow_up_date IS NOT NULL
               AND follow_up_date <= ?
             ORDER BY follow_up_date ASC
             """,
-            (cutoff,),
+            (user_id, cutoff),
         ).fetchall()
         return [dict(r) for r in rows]
 
@@ -336,7 +337,7 @@ def list_due_outreach_follow_ups(days_ahead: int = 5) -> list[dict]:
             WHERE reply_status = 'Sent' AND follow_up_date IS NOT NULL AND follow_up_date <= ?
             ORDER BY follow_up_date ASC
             """,
-            (cutoff,),
+            (user_id, cutoff),
         ).fetchall()
         return [dict(r) for r in rows]
 
