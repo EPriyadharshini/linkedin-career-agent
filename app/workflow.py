@@ -1,5 +1,5 @@
 """One-step JD analysis workflow: parse -> match -> tweaks -> cover note -> save."""
-from app.db.database import save_job
+from app.db.database import get_user_profile, save_job
 from app.modules.jd_parser import parse_jd
 from app.modules.jd_tweaks import generate_cover_note, generate_tweaks
 from app.modules.match_score import match_profile
