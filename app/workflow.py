@@ -14,7 +14,7 @@ def run_jd_workflow(jd_text: str, save: bool = True, user_id: int = 1) -> dict:
     if len(cleaned) > 15000:
         raise ValueError("Job description is too long (maximum 15,000 characters).")
     try:
-        profile = load_profile()
+        profile = get_user_profile(user_id) or load_profile()
         jd = parse_jd(jd_text)
         match = match_profile(jd, profile)
         tweaks = generate_tweaks(jd, match, profile)
