@@ -1,7 +1,10 @@
 """SQLite job tracker storage."""
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
 import json
 from pathlib import Path
+import secrets
 import sqlite3
 
 DB_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "tracker.db"
@@ -138,6 +141,7 @@ def init_db() -> None:
             """
             CREATE TABLE IF NOT EXISTS rounds (
                 id INTEGER PRIMARY KEY,
+                user_id INTEGER DEFAULT 1,
                 job_id INTEGER,
                 round_name TEXT,
                 round_date TEXT,
@@ -146,6 +150,21 @@ def init_db() -> None:
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                profile_json TEXT DEFAULT '',
+                created_at TEXT
+            )
+            """
+        )
+        for tbl in ("jobs", "contacts", "outreach", "goals", "rounds"):
+            cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+            if "user_id" not in cols:
+                conn.execute(f"ALTER TABLE {tbl} ADD COLUMN user_id INTEGER DEFAULT 1")
 
 
 def save_job(jd, match, tweaks, cover_note: str, jd_text: str) -> int:
@@ -671,6 +690,47 @@ def update_round_status(round_id: int, status: str) -> None:
     init_db()
     with _connect() as conn:
         conn.execute("UPDATE rounds SET status = ? WHERE id = ?", (status, round_id))
+
+
+def _hash_password(password: str, salt: str | None = None) -> str:
+    s = salt or secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), s.encode("utf-8"), 100_000).hex()
+    return f"{s}${dk}"
+
+
+def create_user(username: str, password: str) -> int:
+    """Register a new user with a salted PBKDF2 password hash."""
+    uname = (username or "").strip().lower()
+    if len(uname) < 3 or len(password or "") < 6:
+        raise ValueError("Username must be >= 3 chars and password >= 6 chars.")
+    init_db()
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    with _connect() as conn:
+        try:
+            cur = conn.execute(
+                "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+                (uname, _hash_password(password), now),
+            )
+            return cur.lastrowid
+        except sqlite3.IntegrityError:
+            raise ValueError("Username already exists.") from None
+
+
+def authenticate_user(username: str, password: str) -> dict | None:
+    """Verify username and password; return user dict or None."""
+    uname = (username or "").strip().lower()
+    init_db()
+    with _connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE username = ?", (uname,)).fetchone()
+    if not row:
+        return None
+    stored = row["password_hash"]
+    if "$" not in stored:
+        return None
+    salt, _ = stored.split("$", 1)
+    if hmac.compare_digest(_hash_password(password, salt), stored):
+        return {"id": row["id"], "username": row["username"]}
+    return None
 
 
 def get_weekly_progress(week_start: str | None = None) -> dict:

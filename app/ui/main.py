@@ -14,6 +14,8 @@ from app.db.database import (
     VALID_EMAIL_ORIGINS,
     VALID_STATUSES,
     add_contact,
+    authenticate_user,
+    create_user,
     delete_contact,
     delete_contacts_by_source,
     get_contact_field_sources,
@@ -64,16 +66,35 @@ st.set_page_config(page_title="LinkedIn Career Agent", layout="wide")
 st.title("LinkedIn Career Agent")
 
 if auth_enabled() and not st.session_state.get("authenticated"):
-    with st.form("login_form"):
-        st.subheader("Sign in")
-        user_input = st.text_input("Username")
-        pass_input = st.text_input("Password", type="password")
-        if st.form_submit_button("Login"):
-            if check_credentials(user_input, pass_input):
-                st.session_state["authenticated"] = True
-                st.rerun()
-            else:
-                st.error("Invalid username or password.")
+    tab_login, tab_signup = st.tabs(["Sign in", "Create account"])
+    with tab_login:
+        with st.form("login_form"):
+            user_input = st.text_input("Username")
+            pass_input = st.text_input("Password", type="password")
+            if st.form_submit_button("Login"):
+                db_user = authenticate_user(user_input, pass_input)
+                if check_credentials(user_input, pass_input):
+                    st.session_state["authenticated"] = True
+                    st.session_state["user_id"] = 1
+                    st.session_state["username"] = user_input
+                    st.rerun()
+                elif db_user:
+                    st.session_state["authenticated"] = True
+                    st.session_state["user_id"] = db_user["id"]
+                    st.session_state["username"] = db_user["username"]
+                    st.rerun()
+                else:
+                    st.error("Invalid username or password.")
+    with tab_signup:
+        with st.form("signup_form"):
+            new_u = st.text_input("Choose username")
+            new_p = st.text_input("Choose password (min 6 chars)", type="password")
+            if st.form_submit_button("Create account"):
+                try:
+                    uid = create_user(new_u, new_p)
+                    st.success(f"Account created (ID: {uid}). You can now sign in.")
+                except Exception as exc:
+                    st.error(str(exc))
     st.stop()
 
 init_db()
