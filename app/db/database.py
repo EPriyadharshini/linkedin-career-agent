@@ -775,3 +775,20 @@ if __name__ == "__main__":
     update_status(job_id, "Applied")
     print("Saved job id:", job_id)
     print("Total jobs:", len(list_jobs()))
+
+
+def get_user_profile(user_id: int) -> dict | None:
+    """Return parsed profile_json for user_id, or None if not set."""
+    init_db()
+    with _connect() as conn:
+        row = conn.execute("SELECT profile_json FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row or not (row["profile_json"] or "").strip():
+        return None
+    return json.loads(row["profile_json"])
+
+
+def save_user_profile(user_id: int, profile: dict) -> None:
+    """Save a user's profile JSON into the users table."""
+    init_db()
+    with _connect() as conn:
+        conn.execute("UPDATE users SET profile_json = ? WHERE id = ?", (json.dumps(profile), user_id))

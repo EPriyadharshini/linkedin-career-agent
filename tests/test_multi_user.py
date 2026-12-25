@@ -25,5 +25,15 @@ class TestMultiUser(unittest.TestCase):
                     database.create_user("priya_test", "secret123")
 
 
+    def test_save_and_get_user_profile(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            with patch.object(database, "DB_PATH", Path(tmp) / "prof.db"):
+                uid = database.create_user("alice", "pass1234")
+                self.assertIsNone(database.get_user_profile(uid))
+                database.save_user_profile(uid, {"name": "Alice", "skills": {"core": ["Python"]}})
+                loaded = database.get_user_profile(uid)
+                self.assertEqual(loaded["name"], "Alice")
+
+
 if __name__ == "__main__":
     unittest.main()

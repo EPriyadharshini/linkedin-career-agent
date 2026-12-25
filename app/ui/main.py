@@ -19,6 +19,7 @@ from app.db.database import (
     delete_contact,
     delete_contacts_by_source,
     get_contact_field_sources,
+    get_user_profile,
     get_weekly_progress,
     init_db,
     list_due_follow_ups,
@@ -29,6 +30,7 @@ from app.db.database import (
     mark_listing_analyzed,
     save_listings,
     save_outreach,
+    save_user_profile,
     search_contacts,
     update_contact,
     update_goal,
@@ -116,6 +118,30 @@ with tab_home:
     h1.metric("Tracked Jobs", len(home_jobs))
     h2.metric("Saved Contacts", len(home_contacts))
     h3.metric("Interviews", sum(1 for j in home_jobs if j.get("status") == "Interview"))
+
+    user_prof = get_user_profile(CURRENT_USER_ID)
+    with st.expander("My Profile Setup (used for Match Score & Cover Notes)", expanded=(user_prof is None and CURRENT_USER_ID > 1)):
+        with st.form("profile_setup_form"):
+            p_name = st.text_input("Full Name", value=(user_prof or {}).get("name", ""))
+            edu_d = (user_prof or {}).get("education", {})
+            p_college = st.text_input("College", value=edu_d.get("college", ""))
+            p_degree = st.text_input("Degree", value=edu_d.get("degree", ""))
+            p_batch = st.text_input("Graduation Batch", value=edu_d.get("batch", "2027"))
+            p_skills = st.text_input("Skills (comma-separated)", value=", ".join((user_prof or {}).get("skills", {}).get("core", [])))
+            p_proj_name = st.text_input("Main Project Name", value=((user_prof or {}).get("projects") or [{}])[0].get("name", ""))
+            p_proj_desc = st.text_area("Main Project Highlights", value="\n".join(((user_prof or {}).get("projects") or [{}])[0].get("highlights", [])))
+            if st.form_submit_button("Save My Profile"):
+                new_prof = {
+                    "name": p_name.strip() or "Candidate",
+                    "education": {"degree": p_degree.strip(), "college": p_college.strip(), "batch": p_batch.strip()},
+                    "linkedin": {"headline": f"{p_degree.strip()} ({p_batch.strip()})", "about": f"{p_degree.strip()} at {p_college.strip()}"},
+                    "skills": {"core": [s.strip() for s in p_skills.split(",") if s.strip()]},
+                    "projects": [{"name": p_proj_name.strip(), "tech": [], "highlights": [h.strip() for h in p_proj_desc.splitlines() if h.strip()]}] if p_proj_name.strip() else [],
+                    "certifications": [],
+                }
+                save_user_profile(CURRENT_USER_ID, new_prof)
+                st.success("Profile saved!")
+                st.rerun()
 
 with tab_assistant:
     st.caption("Ask anything: analyze a JD, build a skill roadmap, draft a post, prep for an interview, or get a weekly report.")
