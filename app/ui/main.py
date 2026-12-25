@@ -164,6 +164,24 @@ with tab_analyze:
                 if comp_rows:
                     st.dataframe(comp_rows, use_container_width=True, hide_index=True)
 
+                if getattr(match, "language_requirements", None):
+                    st.info("Language requirements: " + ", ".join(match.language_requirements))
+
+                if getattr(match, "education_checks", None):
+                    st.markdown("**Education Requirements**")
+                    st.dataframe(
+                        [
+                            {
+                                "JD Requirement": e.requirement,
+                                "Your Degree (profile.json)": e.profile_degree,
+                                "Status": e.status,
+                            }
+                            for e in match.education_checks
+                        ],
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+
                 col1, col2 = st.columns(2)
                 matched_skills = [c.skill for c in match.required + match.nice_to_have if c.matched]
                 missing_skills = match.missing_required + match.missing_nice

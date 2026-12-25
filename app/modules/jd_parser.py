@@ -13,6 +13,8 @@ class ParsedJD(BaseModel):
     experience_level: Optional[str] = None
     required_skills: List[str] = []
     nice_to_have_skills: List[str] = []
+    education_requirements: List[str] = []
+    language_requirements: List[str] = []
     responsibilities: List[str] = []
 
 
@@ -21,7 +23,10 @@ Return JSON with exactly these keys:
 company (string or null), role (string), location (string or null),
 experience_level (string or null, e.g. "Fresher", "0-2 years"),
 required_skills (list of short skill names), nice_to_have_skills (list),
+education_requirements (list of degree/field requirements, e.g. "Computer Science", "Computer Science or related", "B.Tech"),
+language_requirements (list of spoken languages, e.g. "English", "Mandarin", "Tamil"),
 responsibilities (list of up to 5 short items).
+Put degree fields (like "Computer Science" or "Engineering") in education_requirements, and spoken languages in language_requirements, NOT in required_skills or nice_to_have_skills.
 Use only what is written in the job description. Use null or [] if missing.
 Do not guess or invent anything."""
 

@@ -49,6 +49,34 @@ class TestMatchScore(unittest.TestCase):
         res = match_profile(jd, DUMMY_PROFILE)
         self.assertEqual(res.score, 100)
 
+    @patch("app.modules.match_score.ask_json")
+    def test_education_requirements_never_claim_unlisted_degree(self, mock_ask):
+        mock_ask.return_value = {"checks": [{"skill": "Python", "matched": True, "evidence": "Python"}]}
+        profile = {**DUMMY_PROFILE, "education": {"degree": "B.Tech AI & Data Science", "college": "Saveetha"}}
+        jd = ParsedJD(
+            role="Engineer",
+            required_skills=["Python"],
+            education_requirements=["Computer Science or related", "Computer Science"],
+        )
+        res = match_profile(jd, profile)
+        self.assertEqual(len(res.education_checks), 2)
+        self.assertEqual(res.education_checks[0].status, "Related field")
+        self.assertEqual(res.education_checks[0].profile_degree, "B.Tech AI & Data Science")
+        self.assertEqual(res.education_checks[1].status, "Computer Science")
+        self.assertEqual(res.education_checks[1].profile_degree, "B.Tech AI & Data Science")
+
+    @patch("app.modules.match_score.ask_json")
+    def test_spoken_languages_excluded_from_score(self, mock_ask):
+        mock_ask.return_value = {"checks": [{"skill": "Python", "matched": True, "evidence": "Python"}]}
+        jd = ParsedJD(
+            role="Engineer",
+            required_skills=["Python"],
+            language_requirements=["English", "Tamil"],
+        )
+        res = match_profile(jd, DUMMY_PROFILE)
+        self.assertEqual(res.score, 100)
+        self.assertEqual(res.language_requirements, ["English", "Tamil"])
+
 
 if __name__ == "__main__":
     unittest.main()

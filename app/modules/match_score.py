@@ -18,10 +18,18 @@ class SkillCheck(BaseModel):
     evidence: str = ""  # where in the profile this skill shows up
 
 
+class EducationCheck(BaseModel):
+    requirement: str
+    profile_degree: str
+    status: str  # Matched | Related field | JD requirement
+
+
 class MatchResult(BaseModel):
     score: int
     required: List[SkillCheck]
     nice_to_have: List[SkillCheck]
+    education_checks: List[EducationCheck] = []
+    language_requirements: List[str] = []
 
     @property
     def missing_required(self) -> List[str]:
@@ -55,13 +63,39 @@ def _ratio(checks: List[SkillCheck]) -> float:
     return sum(c.matched for c in checks) / len(checks) if checks else 1.0
 
 
+def _check_education(requirements: List[str], profile: dict) -> List[EducationCheck]:
+    """Compare JD education requirements against profile.json degree without inventing degrees."""
+    profile_degree = (profile.get("education") or {}).get("degree", "").strip()
+    checks = []
+    for req in requirements:
+        r_clean = (req or "").strip()
+        if not r_clean:
+            continue
+        r_low = r_clean.lower()
+        if profile_degree and profile_degree.lower() in r_low:
+            status = "Matched"
+        elif "or related" in r_low:
+            status = "Related field"
+        else:
+            status = r_clean
+        checks.append(EducationCheck(requirement=r_clean, profile_degree=profile_degree, status=status))
+    return checks
+
+
 def match_profile(jd: ParsedJD, profile: dict | None = None) -> MatchResult:
     profile = profile or load_profile()
     evidence = profile_evidence(profile)
     required = _check(jd.required_skills, evidence)
     nice = _check(jd.nice_to_have_skills, evidence)
+    edu_checks = _check_education(jd.education_requirements, profile)
     score = round(80 * _ratio(required) + 20 * _ratio(nice))
-    return MatchResult(score=score, required=required, nice_to_have=nice)
+    return MatchResult(
+        score=score,
+        required=required,
+        nice_to_have=nice,
+        education_checks=edu_checks,
+        language_requirements=jd.language_requirements,
+    )
 
 
 if __name__ == "__main__":
