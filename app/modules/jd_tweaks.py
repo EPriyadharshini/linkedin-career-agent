@@ -1,4 +1,6 @@
 """Step 3 of the JD workflow: suggest profile tweaks and draft a cover note."""
+import html
+import re
 from typing import List
 
 from pydantic import BaseModel, ValidationError
@@ -173,6 +175,26 @@ def generate_cover_note(jd: ParsedJD, profile: dict, return_evidence: bool = Fal
     )
     titles = res.evidence_titles or default_titles
     return (res.cover_note, titles) if return_evidence else res.cover_note
+
+
+def highlight_jd_keywords(jd_text: str, matched: List[str], missing: List[str]) -> str:
+    """Return HTML with matched skills in green and missing skills in red inside the JD text."""
+    escaped = html.escape(jd_text or "")
+    for skill in sorted(set(matched), key=len, reverse=True):
+        if skill.strip():
+            escaped = re.sub(
+                rf"(?i)\b({re.escape(html.escape(skill.strip()))})\b",
+                r'<span style="background-color:#d4edda;color:#155724;padding:1px 4px;border-radius:3px;">\1</span>',
+                escaped,
+            )
+    for skill in sorted(set(missing), key=len, reverse=True):
+        if skill.strip():
+            escaped = re.sub(
+                rf"(?i)\b({re.escape(html.escape(skill.strip()))})\b",
+                r'<span style="background-color:#f8d7da;color:#721c24;padding:1px 4px;border-radius:3px;">\1</span>',
+                escaped,
+            )
+    return escaped.replace("\n", "<br>")
 
 
 if __name__ == "__main__":

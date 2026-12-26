@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from app.modules.jd_parser import ParsedJD
-from app.modules.resume_check import check_resume
+from app.modules.resume_check import check_resume, redact_pii
 
 TEST_PROFILE = {
     "name": "Priyadharshini E",
@@ -28,6 +28,13 @@ class TestResumeCheck(unittest.TestCase):
         jd = ParsedJD(role="Software Engineer", required_skills=["Python"])
         with self.assertRaises(ValueError):
             check_resume("too short", jd, TEST_PROFILE)
+
+    def test_redact_pii_masks_email_and_phone(self):
+        cleaned = redact_pii("Contact priya@example.com or +91 98765 43210")
+        self.assertNotIn("priya@example.com", cleaned)
+        self.assertNotIn("98765", cleaned)
+        self.assertIn("[EMAIL]", cleaned)
+        self.assertIn("[PHONE]", cleaned)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from app.modules.jd_parser import ParsedJD
-from app.modules.jd_tweaks import generate_cover_note, generate_tweaks
+from app.modules.jd_tweaks import generate_cover_note, generate_tweaks, highlight_jd_keywords
 from app.modules.match_score import MatchResult
 
 TEST_PROFILE = {
@@ -67,6 +67,11 @@ class TestJdTweaksGrounding(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             generate_cover_note(jd, TEST_PROFILE)
         self.assertEqual(mock_ask.call_count, 2)
+
+    def test_highlight_jd_keywords_marks_matched_and_missing(self):
+        html_out = highlight_jd_keywords("Need Python and Docker.", ["Python"], ["Docker"])
+        self.assertIn("#d4edda", html_out)
+        self.assertIn("#f8d7da", html_out)
 
 
 if __name__ == "__main__":

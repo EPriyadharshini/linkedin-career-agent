@@ -1,4 +1,5 @@
 """Resume ATS & keyword check plus grounded project bullet tailoring."""
+import re
 from typing import Dict, List
 
 from pydantic import BaseModel, ValidationError
@@ -21,6 +22,13 @@ Rules:
 - Use ONLY the provided project names, tech, and highlights from profile.json.
 - Never invent a project, tool, metric, or responsibility not in the profile.
 - Keep each bullet concise (1 line, action-oriented)."""
+
+
+def redact_pii(text: str) -> str:
+    """Redact emails and phone numbers before sending text to external LLMs."""
+    out = re.sub(r"[\w.+-]+@[\w-]+\.[\w.-]+", "[EMAIL]", text or "")
+    out = re.sub(r"(\+?\d[\d\s\-()]{7,}\d)", "[PHONE]", out)
+    return out
 
 
 def _ats_checks(resume_text: str) -> List[str]:
